@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#176b70">
+<title>Mein Fortschritt</title>
+<style>
+:root{--ink:#18383b;--muted:#6d8585;--blue:#287ca5;--teal:#168578;--mint:#e4f4ef;--sky:#e8f2f8;--bg:#f4f8f7;--card:#fff;--line:#e1ece9;--gold:#e5ad43;--shadow:0 8px 24px rgba(28,78,77,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+header{background:linear-gradient(130deg,#176b70,#287ca5);color:white;padding:25px 20px 24px;border-radius:0 0 26px 26px}
+.topline{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.9;letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:27px;margin:12px 0 4px;letter-spacing:-.04em}header p{margin:0;color:#d9eeec}
+.wrap{max-width:680px;margin:auto;padding:16px}
+h2{font-size:19px;margin:8px 0 12px;letter-spacing:-.02em}
+h3{font-size:15px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;box-shadow:var(--shadow);margin-bottom:12px}
+.metric{font-size:25px;font-weight:750;margin-top:8px}.muted{color:var(--muted);font-size:13px}
+.pill{display:inline-block;background:var(--mint);color:#167565;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:700}
+.progress{height:8px;background:#e8efed;border-radius:20px;overflow:hidden;margin:10px 0}.progress span{display:block;height:100%;background:linear-gradient(90deg,#168578,#287ca5);border-radius:20px}
+button,input,select,textarea{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--teal);color:white;font-weight:650;cursor:pointer}
+button.secondary{background:var(--sky);color:#24647d}button.ghost{background:transparent;color:var(--teal);padding:8px}
+button.danger{background:#fff0ee;color:#a54438}.actions{display:flex;gap:8px;flex-wrap:wrap}
+nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 5px calc(9px + env(safe-area-inset-bottom));z-index:5}
+nav button{background:transparent;color:var(--muted);padding:7px 10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:66px}
+nav button.active{color:var(--teal);background:var(--mint)}nav b{font-size:19px;line-height:20px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.goal{padding:13px 0;border-bottom:1px solid var(--line)}.goal:last-child{border:0}
+input,select,textarea{width:100%;border:1px solid #d6e4e0;border-radius:11px;padding:11px;background:#fbfdfc;color:var(--ink);margin:5px 0 12px}
+label{font-size:12px;font-weight:700;color:#53706e}
+.checkrow{display:flex;align-items:center;gap:9px;padding:8px 0}.checkrow input{width:19px;height:19px;margin:0;accent-color:var(--teal)}
+.sub{padding:7px 0 7px 14px;color:#496565;font-size:13px;display:flex;gap:8px;align-items:center}
+.modal{position:fixed;inset:0;background:#102e30a8;display:none;align-items:flex-end;justify-content:center;z-index:10;padding:12px}.modal.show{display:flex}.sheet{background:white;border-radius:22px 22px 16px 16px;padding:20px;width:min(100%,600px);max-height:90vh;overflow:auto}.sheet h2{margin-top:0}
+textarea{min-height:70px;resize:vertical}.empty{text-align:center;padding:25px 10px;color:var(--muted)}
+.achievement{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.medal{width:42px;height:42px;border-radius:14px;background:#fff3d9;display:grid;place-items:center;font-size:22px}
+.hidden{display:none!important}.small{font-size:12px}.streak{font-size:23px;font-weight:800;color:#b87916}
+</style>
+</head>
+<body>
+<header><div class="topline"><span>Dein persönlicher Zieltracker</span><span id="date"></span></div><h1>Mein Fortschritt</h1><p>Kleine Schritte. Große Wirkung.</p></header>
+<main class="wrap" id="app"></main>
+<nav>
+<button data-tab="home" class="active"><b>⌂</b>Start</button>
+<button data-tab="goals"><b>◎</b>Ziele</button>
+<button data-tab="stats"><b>▥</b>Statistik</button>
+<button data-tab="settings"><b>⚙</b>Mehr</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet"><div class="row"><h2 id="modalTitle">Neues Ziel</h2><button class="ghost" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+<script>
+const KEY='meinFortschritt.v1';
+const today=()=>new Date().toISOString().slice(0,10);
+const monthKey=()=>today().slice(0,7);
+const yearKey=()=>today().slice(0,4);
+let data=JSON.parse(localStorage.getItem(KEY)||'null')||{annual:[],monthly:[],logs:{},monthTemplates:[],lastMonth:monthKey()};
+let tab='home';
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function logFor(date=today()){return data.logs[date]||(data.logs[date]={})}
+function monthDays(){let [y,m]=monthKey().split('-').map(Number);return new Date(y,m,0).getDate()}
+function monthProgress(g){let days=Object.keys(data.logs).filter(d=>d.startsWith(monthKey()));let hits=0,total=0;days.forEach(d=>{let v=data.logs[d]?.[g.id];if(v!==undefined){total++;if(g.mode==='check'?v===true:Number(v)>=Number(g.target||1))hits++}});return total?Math.round(hits/total*100):0}
+function annualProgress(g){if(g.mode==='check')return g.done?100:0;if(g.subs?.length)return Math.round(g.subs.filter(x=>x.done).length/Math.max(1,g.subs.length)*100);return Math.min(100,Math.round(Number(g.current||0)/Math.max(1,Number(g.target||1))*100))}
+function maybeCopyMonth(){let now=monthKey();if(data.lastMonth!==now){if(data.monthly.length){data.monthTemplates=data.monthly.map(g=>({...g,id:crypto.randomUUID(),createdMonth:now}));data.monthly=data.monthTemplates.map(g=>({...g}));}data.lastMonth=now;save()}}
+function render(){maybeCopyMonth();document.getElementById('date').textContent=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'short'});document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));let root=document.getElementById('app');root.innerHTML=tab==='home'?home():tab==='goals'?goals():tab==='stats'?stats():settings();bindChecks()}
+function home(){let todays=data.monthly;let completed=todays.filter(g=>isDoneToday(g)).length;let pct=todays.length?Math.round(completed/todays.length*100):0;let annual=data.annual;return `
+<h2>Dein Tag auf einen Blick</h2><div class="grid">
+<div class="card"><span class="muted">Heute geschafft</span><div class="metric">${completed}/${todays.length}</div><div class="muted">Monatsziele</div></div>
+<div class="card"><span class="muted">Tagesfortschritt</span><div class="metric">${pct}%</div><div class="progress"><span style="width:${pct}%"></span></div></div></div>
+<div class="card"><div class="row"><h3>Deine Tagesziele</h3><span class="pill">${new Date().toLocaleDateString('de-DE',{weekday:'long'})}</span></div>
+${todays.length?todays.map(g=>dailyCard(g)).join(''):'<div class="empty">Noch keine Monatsziele angelegt.<br>Starte mit deinem ersten Ziel.</div>'}
+<button class="secondary" onclick="tab='goals';render()">Ziele verwalten</button></div>
+<h2>Jahresziele</h2>${annual.length?annual.map(g=>`<div class="card"><div class="row"><b>${esc(g.title)}</b><span class="pill">${annualProgress(g)}%</span></div><div class="progress"><span style="width:${annualProgress(g)}%"></span></div><div class="muted">${g.mode==='check'?(g.done?'Erledigt':'Noch offen'):g.subs?.length?`${g.subs.filter(s=>s.done).length} von ${g.subs.length} Unterzielen`: `${g.current||0} / ${g.target} ${esc(g.unit||'')}`}</div></div>`).join(''):'<div class="card empty">Deine Jahresziele erscheinen hier.</div>'}
+<div class="card"><div class="row"><div><span class="muted">Deine aktuelle Serie</span><div class="streak">🔥 ${streak()} Tage</div></div><span style="font-size:30px">🌱</span></div><div class="muted">Bleib dran – jeder kleine Schritt zählt.</div></div>`}
+function isDoneToday(g){let v=logFor()[g.id];return g.mode==='check'?v===true:v!==undefined&&Number(v)>=Number(g.target||1)}
+function dailyCard(g){let val=logFor()[g.id]??(g.mode==='check'?false:'');let done=isDoneToday(g);return `<div class="goal"><div class="row"><b>${esc(g.title)}</b><span class="pill">${done?'✓ Geschafft':'In Arbeit'}</span></div>${g.mode==='check'?`<label class="checkrow"><input type="checkbox" data-id="${g.id}" ${done?'checked':''}> Heute erledigt</label>`:`<div class="row"><span class="muted">Ziel: ${esc(g.target)} ${esc(g.unit)}</span><b>${val||0} / ${esc(g.target)} ${esc(g.unit)}</b></div><input type="number" min="0" step="any" data-value-id="${g.id}" value="${val}" placeholder="Tatsächliche Menge eintragen">`}</div>`}
+function goals(){return `<div class="row"><h2>Deine Ziele</h2><button onclick="openGoal()">＋ Ziel</button></div><div class="card"><div class="row"><h3>Jahresziele ${yearKey()}</h3><span class="pill">${data.annual.length} Ziele</span></div>${data.annual.length?data.annual.map(g=>annualCard(g)).join(''):'<div class="empty">Noch keine Jahresziele.</div>'}</div>
+<div class="card"><div class="row"><h3>Monatsziele ${monthKey()}</h3><button class="secondary" onclick="openGoal('monthly')">＋ Hinzufügen</button></div><p class="muted">Diese Ziele werden beim Monatswechsel automatisch in den neuen Monat übernommen. Du kannst sie dort anpassen.</p>${data.monthly.length?data.monthly.map(g=>`<div class="goal"><div class="row"><b>${esc(g.title)}</b><button class="ghost" onclick="editGoal('${g.id}','monthly')">Bearbeiten</button></div><div class="muted">${g.mode==='check'?'Abhaken':`Täglich: ${esc(g.target)} ${esc(g.unit)}`}</div></div>`).join(''):'<div class="empty">Noch keine Monatsziele.</div>'}</div>`}
+function annualCard(g){return `<div class="goal"><div class="row"><b>${esc(g.title)}</b><button class="ghost" onclick="editGoal('${g.id}','annual')">Bearbeiten</button></div><div class="progress"><span style="width:${annualProgress(g)}%"></span></div><div class="muted">${g.mode==='check'?(g.done?'Erledigt':'Abhaken zum Abschluss'):g.subs?.length?`${g.subs.filter(s=>s.done).length}/${g.subs.length} Unterziele`: `${g.current||0}/${g.target} ${esc(g.unit||'')}`}</div>${g.subs?.map((s,i)=>`<label class="checkrow sub"><input type="checkbox" data-sub-goal="${g.id}" data-sub-index="${i}" ${s.done?'checked':''}> ${esc(s.title)}</label>`).join('')||''}</div>`}
+function stats(){let all=data.monthly;let done=all.filter(isDoneToday).length;let annualAvg=data.annual.length?Math.round(data.annual.reduce((a,g)=>a+annualProgress(g),0)/data.annual.length):0;let logs=Object.keys(data.logs).filter(d=>d.startsWith(monthKey()));let daysHit=logs.filter(d=>data.monthly.length&&data.monthly.every(g=>{let v=data.logs[d]?.[g.id];return g.mode==='check'?v===true:v!==undefined&&Number(v)>=Number(g.target||1)})).length;return `<h2>Deine Erfolge</h2><div class="grid"><div class="card"><span class="muted">Heute erreicht</span><div class="metric">${done}/${all.length}</div></div><div class="card"><span class="muted">Jahresziele im Schnitt</span><div class="metric">${annualAvg}%</div></div><div class="card"><span class="muted">Tage mit allen Zielen</span><div class="metric">${daysHit}</div><span class="muted">diesen Monat</span></div><div class="card"><span class="muted">Aktuelle Serie</span><div class="metric">🔥 ${streak()}</div><span class="muted">Tage</span></div></div><h2>Auszeichnungen</h2><div class="card">${award('🌱','Erster Schritt',data.logs&&Object.keys(data.logs).length>0,'Erfasse deinen ersten Tag.')}${award('🔥','7-Tage-Serie',streak()>=7,'Erreiche sieben Tage in Folge alle Tagesziele.')}${award('🏆','Zielstrebig',data.annual.length>0&&data.annual.every(g=>annualProgress(g)>=100),'Erreiche alle Jahresziele.')}${award('⭐','Dranbleiber',daysHit>=20,'Schaffe an 20 Tagen alle Monatsziele.')}</div><h2>Monatsverlauf</h2><div class="card">${Array.from({length:monthDays()},(_,i)=>{let d=String(i+1).padStart(2,'0'),key=monthKey()+'-'+d;let hit=data.monthly.length&&data.monthly.every(g=>{let v=data.logs[key]?.[g.id];return g.mode==='check'?v===true:v!==undefined&&Number(v)>=Number(g.target||1)});return `<span title="${d}" style="display:inline-grid;place-items:center;width:25px;height:25px;border-radius:8px;margin:3px;background:${hit?'#bce7d7':'#edf2f0'};color:${hit?'#176b70':'#78908c'};font-size:10px">${i+1}</span>`}).join('')}<p class="muted small">Grün markierte Tage: alle Monatsziele erreicht.</p></div>`}
+function award(icon,title,earned,desc){return `<div class="achievement"><div class="medal" style="${earned?'':'filter:grayscale(1);opacity:.45'}">${icon}</div><div style="flex:1"><b>${title}</b><div class="muted">${earned?'Freigeschaltet!':desc}</div></div>${earned?'<span class="pill">Erreicht</span>':''}</div>`}
+function streak(){let n=0,d=new Date();for(let i=0;i<366;i++){let key=d.toISOString().slice(0,10);let ok=data.monthly.length&&data.monthly.every(g=>{let v=data.logs[key]?.[g.id];return g.mode==='check'?v===true:v!==undefined&&Number(v)>=Number(g.target||1)});if(!ok)break;n++;d.setDate(d.getDate()-1)}return n}
+function settings(){return `<h2>Einstellungen</h2><div class="card"><h3>Deine Daten</h3><p class="muted">Deine Ziele und Einträge werden lokal in diesem Browser auf diesem Gerät gespeichert.</p><div class="actions"><button class="secondary" onclick="exportData()">Daten exportieren</button><button class="danger" onclick="if(confirm('Alle App-Daten wirklich löschen?')){localStorage.removeItem(KEY);location.reload()}">Alle Daten löschen</button></div></div><div class="card"><h3>Monatsziele</h3><p class="muted">Beim ersten Öffnen in einem neuen Monat werden deine zuletzt angelegten Monatsziele übernommen. Frühere Einträge bleiben erhalten.</p></div><div class="card"><h3>Hinweis</h3><p class="muted">Dies ist die erste funktionsfähige Version. Bitte exportiere deine Daten gelegentlich als Sicherung.</p></div>`}
+function openGoal(type='annual',g=null){let monthly=type==='monthly';document.getElementById('modalTitle').textContent=g?'Ziel bearbeiten':monthly?'Neues Monatsziel':'Neues Jahresziel';let body=document.getElementById('modalBody');body.innerHTML=`<form id="goalForm"><label>Zielname</label><input name="title" required maxlength="90" placeholder="z. B. 20 Bücher lesen" value="${esc(g?.title||'')}"><label>Art des Ziels</label><select name="mode" id="mode"><option value="quantity">Mit Zahlen / Menge</option><option value="check">Nur abhaken</option><option value="list">Mit freien Unterzielen</option></select><div id="quantityFields"><label>${monthly?'Täglicher':'Gesamt-'} Zielwert</label><input name="target" type="number" min="0.01" step="any" placeholder="z. B. 10" value="${esc(g?.target||'')}"><label>Einheit</label><input name="unit" placeholder="z. B. Seiten, Minuten, Bücher" value="${esc(g?.unit||'')}">${!monthly?`<label>Bereits erreicht</label><input name="current" type="number" min="0" step="any" value="${esc(g?.current||0)}">`:''}</div><div id="listFields" class="hidden"><label>Unterziele – ein Eintrag pro Zeile</label><textarea name="subs" placeholder="Der Alchimist&#10;1984&#10;Der Schwarm">${esc(g?.subs?.map(s=>s.title).join('\\n')||'')}</textarea><p class="muted">Jeder Eintrag kann später einzeln abgehakt werden.</p></div><div class="actions"><button type="submit">${g?'Speichern':'Ziel anlegen'}</button>${g?'<button type="button" class="danger" id="deleteGoal">Löschen</button>':''}</div></form>`;
+let mode=document.getElementById('mode');mode.value=g?.mode||'quantity';function toggle(){document.getElementById('quantityFields').classList.toggle('hidden',mode.value!=='quantity');document.getElementById('listFields').classList.toggle('hidden',mode.value!=='list')}mode.addEventListener('change',toggle);toggle();
+document.getElementById('goalForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),obj={id:g?.id||crypto.randomUUID(),title:f.get('title').trim(),mode:f.get('mode'),target:Number(f.get('target')||0),unit:f.get('unit')||'',current:Number(f.get('current')||g?.current||0),done:g?.done||false,subs:f.get('mode')==='list'?String(f.get('subs')).split('\n').map(x=>x.trim()).filter(Boolean).map(title=>({title,done:g?.subs?.find(s=>s.title===title)?.done||false})):[],createdMonth:monthly?monthKey():undefined};let arr=monthly?data.monthly:data.annual;if(g)arr[arr.findIndex(x=>x.id===g.id)]=obj;else arr.push(obj);save();closeModal();render()};
+if(g)document.getElementById('deleteGoal').onclick=()=>{if(confirm('Ziel löschen?')){let arr=monthly?data.monthly:data.annual;let i=arr.findIndex(x=>x.id===g.id);if(i>=0)arr.splice(i,1);save();closeModal();render()}};
+document.getElementById('modal').classList.add('show')}
+function editGoal(id,type){let g=(type==='monthly'?data.monthly:data.annual).find(x=>x.id===id);openGoal(type,g)}
+function closeModal(){document.getElementById('modal').classList.remove('show')}
+function bindChecks(){document.querySelectorAll('[data-sub-goal]').forEach(el=>el.onchange=()=>{let g=data.annual.find(x=>x.id===el.dataset.subGoal);if(g&&g.subs[Number(el.dataset.subIndex)]){g.subs[Number(el.dataset.subIndex)].done=el.checked;save();render()}});document.querySelectorAll('[data-id]').forEach(el=>el.onchange=()=>{logFor()[el.dataset.id]=el.checked;save();render()});document.querySelectorAll('[data-value-id]').forEach(el=>el.onchange=()=>{let val=el.value.trim();if(val==='')delete logFor()[el.dataset.valueId];else logFor()[el.dataset.valueId]=Number(val);save();render()})}
+function exportData(){let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mein-fortschritt-sicherung.json';a.click();URL.revokeObjectURL(a.href)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+render();
+</script>
+</body></html>
